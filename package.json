@@ -10,16 +10,22 @@
     "full-clone": "npm run parse-xml && npm run scrape && npm run verify && npm run clean"
   },
   "dependencies": {
-    "axios": "^1.0.0",
+    "axios": "^1.20.0",
     "cheerio": "^1.0.0",
     "fs-extra": "^11.0.0",
     "html-minifier-terser": "^7.0.0",
-    "jimp": "^1.6.0",
     "p-limit": "^4.0.0",
     "pixelmatch": "^7.1.0",
     "prettier": "^3.0.0",
-    "puppeteer": "^22.0.0",
-    "resemblejs": "^5.0.0",
+    "puppeteer": "^25.16.0",
     "xml2js": "^0.6.0"
+  },
+  "overrides": {
+    "cheerio": {
+      "undici": "^7.30.1"
+    }
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }
