@@ -10,7 +10,7 @@
     /* Color */
     --ink: #1c2422;
     --ink-soft: rgba(28, 36, 34, 0.72);
-    --ink-faint: rgba(28, 36, 34, 0.5);
+    --ink-faint: #4f5956;
     --paper: #faf8f4;
     --cream: #f3efe7;
     --white: #ffffff;
@@ -849,12 +849,12 @@ textarea:focus-visible {
     transition: opacity 0.25s ease;
 }
 
-.resource-card:hover {
+a.resource-card:hover {
     transform: translateY(-3px);
     box-shadow: var(--shadow-md);
     border-color: var(--teal-line);
 }
-.resource-card:hover::before { opacity: 1; }
+a.resource-card:hover::before { opacity: 1; }
 
 .resource-icon {
     width: 44px;
@@ -988,9 +988,9 @@ textarea:focus-visible {
     margin: 30px 0 34px;
 }
 .form-consent input[type="checkbox"] {
-    width: 17px;
-    height: 17px;
-    margin-top: 4px;
+    width: 24px;
+    height: 24px;
+    margin-top: 2px;
     flex-shrink: 0;
     cursor: pointer;
     accent-color: var(--teal);
@@ -1071,7 +1071,7 @@ input[name="_gotcha"] {
     letter-spacing: 0.2em;
     text-transform: uppercase;
     text-decoration: none;
-    color: rgba(255, 255, 255, 0.62);
+    color: rgba(255, 255, 255, 0.78);
     position: relative;
     padding-bottom: 5px;
     transition: color 0.25s ease;
@@ -1099,12 +1099,12 @@ input[name="_gotcha"] {
 .footer-meta {
     font-family: var(--serif);
     font-size: 1rem;
-    color: rgba(255, 255, 255, 0.45);
+    color: rgba(255, 255, 255, 0.72);
 }
 .footer-meta a {
-    color: rgba(255, 255, 255, 0.55);
+    color: rgba(255, 255, 255, 0.84);
     text-decoration: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.35);
     transition: color 0.25s ease, border-color 0.25s ease;
 }
 .footer-meta a:hover { color: #e8cfa4; border-color: #e8cfa4; }
@@ -1278,7 +1278,7 @@ main { counter-reset: article-num; }
     font-family: var(--serif);
     font-style: italic;
     font-size: 1.05rem;
-    color: rgba(255, 255, 255, 0.55);
+    color: rgba(255, 255, 255, 0.75);
     margin: -14px 0 30px;
 }
 

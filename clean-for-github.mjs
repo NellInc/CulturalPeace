@@ -49,7 +49,7 @@ function addSeoMetadata($, filePath) {
   if (!seo) return;
 
   $('title, meta[name="description"], meta[name="robots"], meta[name^="twitter:"], meta[property^="og:"]').remove();
-  $('link[rel="canonical"], link[rel="alternate"][hreflang], script[type="application/ld+json"]').remove();
+  $('link[rel="canonical"], link[rel="describedby"], link[rel="alternate"][hreflang], script[type="application/ld+json"]').remove();
 
   const organization = {
     '@type': 'Organization',
@@ -364,12 +364,12 @@ async function generate404Page(outputDir) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, follow">
   <title>404 - Page Not Found | Cultural Peace</title>
-  <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
-  <link rel="stylesheet" href="https://use.typekit.net/ycr5rin.css">
+  <link rel="icon" type="image/x-icon" href="/assets/favicon.ico">
+  <link rel="stylesheet" href="/assets/fonts/open-licensed/open-fonts.css">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      font-family: adobe-garamond-pro, Georgia, serif;
+      font-family: EB Garamond, Georgia, serif;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -380,9 +380,14 @@ async function generate404Page(outputDir) {
       color: #fff;
       background: linear-gradient(160deg, #101d1b 0%, #162724 55%, #1d3934 100%);
     }
+    main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
     img { height: 72px; width: auto; margin-bottom: 40px; opacity: 0.95; }
     .code {
-      font-family: adobe-garamond-pro, Georgia, serif;
+      font-family: EB Garamond, Georgia, serif;
       font-size: clamp(90px, 18vw, 150px);
       line-height: 1;
       color: #f4e3c6;
@@ -393,7 +398,7 @@ async function generate404Page(outputDir) {
       font-size: clamp(22px, 4vw, 30px);
       margin: 18px 0 10px;
     }
-    p { font-size: 19px; color: rgba(255,255,255,0.7); max-width: 44ch; }
+    p { font-size: 19px; color: rgba(255,255,255,0.82); max-width: 44ch; }
     a.btn {
       display: inline-block;
       margin-top: 34px;
@@ -402,7 +407,7 @@ async function generate404Page(outputDir) {
       color: #174e49;
       text-decoration: none;
       border-radius: 100px;
-      font-family: proxima-nova, sans-serif;
+      font-family: Inter, sans-serif;
       font-size: 12px;
       font-weight: 600;
       letter-spacing: 2px;
@@ -410,17 +415,27 @@ async function generate404Page(outputDir) {
       transition: transform 0.3s ease, box-shadow 0.3s ease;
     }
     a.btn:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(0,0,0,0.3); }
+    a.btn:focus-visible { outline: 3px solid #b98d4f; outline-offset: 3px; }
+    @view-transition { navigation: auto; }
+    @media (prefers-reduced-motion: reduce) {
+      ::view-transition-group(*),
+      ::view-transition-old(*),
+      ::view-transition-new(*) { animation: none !important; }
+    }
   </style>
 </head>
 <body>
-  <img src="assets/logo-white.webp" alt="Cultural Peace">
-  <div class="code">404</div>
-  <h1>This page has wandered off.</h1>
-  <p>The page you're looking for doesn't exist — but the 14 Principles are right where you left them.</p>
-  <a class="btn" href="index.html">Return Home</a>
+  <main>
+    <img src="/assets/logo-white.webp" alt="Cultural Peace" width="250" height="148">
+    <div class="code" aria-hidden="true">404</div>
+    <h1>This page has wandered off.</h1>
+    <p>The page you’re looking for doesn’t exist — but the 14 Principles are right where you left them.</p>
+    <a class="btn" href="/">Return Home</a>
+  </main>
 </body>
-</html>`;
-  
+</html>
+`;
+
   await fs.writeFile(path.join(outputDir, '404.html'), page404);
 }
 
