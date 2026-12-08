@@ -1,8 +1,14 @@
-import fs from 'fs-extra';
+import fsPromises from 'node:fs/promises';
 import path from 'node:path';
-import * as cheerio from 'cheerio';
-import { minify } from 'html-minifier-terser';
-import prettier from 'prettier';
+
+let fs, cheerio, minify, prettier;
+async function loadBuildDeps() {
+  if (fs) return;
+  ({ default: fs } = await import('fs-extra'));
+  cheerio = await import('cheerio');
+  ({ minify } = await import('html-minifier-terser'));
+  ({ default: prettier } = await import('prettier'));
+}
 
 // Curated, reviewable source pages. The raw Squarespace scrape remains an import
 // artifact and contains obsolete routes, broken local assets, and duplicate H1s.
@@ -460,7 +466,168 @@ async function copyDirectory(source, dest) {
   }
 }
 
+const SMELL_SKIP_DIRS = new Set(['node_modules', 'vendor', '_backups', 'archive', '.git']);
+const SMELL_EYEBROW_CLASSES = new Set(['eyebrow', 'kicker', 'section-kicker', 'overline', 'section-label']);
+const SMELL_PULSE_CLASSES = new Set(['animate-pulse', 'animate-ping', 'status-dot', 'pulse-dot']);
+const SMELL_PURPLE_CLASSES = new Set(['indigo-500', 'violet-500', 'aurora', 'floatingorbs', 'morphblob']);
+const SMELL_CSS_EYEBROW_RE = /(?:^|[\s,{>+~])\.(eyebrow|kicker|section-kicker|section-label)(?=[\s.,:#[{>+~]|$)/i;
+const SMELL_PULSE_RE = /\b(animate-pulse|animate-ping|status-dot|pulse-dot)\b|\b(SYSTEM\s+ONLINE|LIVE\s+TELEMETRY)\b/i;
+const SMELL_PURPLE_RE = /#6366f1|#8b5cf6|#7c3aed|\bindigo-500\b|\bviolet-500\b|\bFloatingOrbs\b|\bMorphBlob\b/i;
+const SMELL_AURORA_CSS_RE = /(?:^|[\s,{>+~])\.aurora(?=[\s.,:#[{>+~]|$)/i;
+const SMELL_EMOJI_RE = /[🚀✨💡🔥🎯⚡📊]/u;
+const SMELL_HYPE_RE = /\b(Supercharge|Unleash|Revolutionize|Cutting-edge|Next-generation)\b|It['’]s not just a\b/i;
+const SMELL_STACK_RE = /\bBuilt with (?:React|Vite|Hugo)\b|100%\s*Client-Side\s+WebAssembly/i;
+
+function stripTags(html) {
+  return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function isAllowedCulturalPeaceOverline(classes, innerText, afterTag) {
+  if (!classes.includes('overline')) return false;
+  if (classes.some((c) => c !== 'overline' && SMELL_EYEBROW_CLASSES.has(c))) return false;
+  // Genuine numbered principle IDs ("Principle 01" .. "Principle 14")
+  if (/^Principle\s+\d{2}$/i.test(innerText)) return true;
+  // Intentional amendment modal header paired with #amendHeading
+  if (/^Propose an amendment$/i.test(innerText) && /id=["']amendHeading["']/i.test(afterTag.slice(0, 120))) {
+    return true;
+  }
+  return false;
+}
+
+async function collectUiFiles(dir, out = []) {
+  let entries;
+  try {
+    entries = await fsPromises.readdir(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const entry of entries) {
+    if (SMELL_SKIP_DIRS.has(entry.name)) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      await collectUiFiles(full, out);
+    } else if (/\.(html?|css)$/i.test(entry.name)) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+function scanCssSmells(rel, cssText, issues) {
+  const cleaned = cssText.replace(/url\(data:[^)]*\)/gi, 'url(data:)');
+  if (SMELL_CSS_EYEBROW_RE.test(cleaned)) {
+    issues.push(`${rel}: Smell 1 (decorative eyebrow/kicker CSS selector)`);
+  }
+  if (SMELL_PULSE_RE.test(cleaned)) {
+    issues.push(`${rel}: Smell 3 (pulsing badge / fake telemetry in CSS)`);
+  }
+  if (SMELL_PURPLE_RE.test(cleaned) || SMELL_AURORA_CSS_RE.test(cleaned)) {
+    issues.push(`${rel}: Smell 4 (generic purple/indigo/aurora palette in CSS)`);
+  }
+}
+
+async function checkLlmUiSmells(dirs = [STATIC_DIR, OUTPUT_DIR]) {
+  const files = [];
+  for (const dir of dirs) {
+    await collectUiFiles(dir, files);
+  }
+  files.sort();
+  const issues = [];
+
+  for (const file of files) {
+    const content = await fsPromises.readFile(file, 'utf-8');
+    const rel = path.relative('.', file);
+    if (/\.css$/i.test(file)) {
+      scanCssSmells(rel, content, issues);
+      continue;
+    }
+
+    const noComments = content.replace(/<!--[\s\S]*?-->/g, '');
+    for (const m of noComments.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
+      scanCssSmells(rel, m[1], issues);
+    }
+
+    const noScriptStyle = noComments
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
+
+    // Check class attributes across all elements (Smells 1, 3, 4)
+    for (const m of noScriptStyle.matchAll(/<([a-z][a-z0-9-]*)\b([^>]*\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*)>/gi)) {
+      const tag = m[1].toLowerCase();
+      const rawClass = m[3] ?? m[4] ?? '';
+      const classes = rawClass.toLowerCase().split(/\s+/).filter(Boolean);
+      const afterOpen = noScriptStyle.slice(m.index + m[0].length);
+
+      const eyebrowHits = classes.filter((c) => SMELL_EYEBROW_CLASSES.has(c));
+      if (eyebrowHits.length > 0) {
+        const closeIdx = afterOpen.toLowerCase().indexOf(`</${tag}>`);
+        const innerText = closeIdx >= 0 ? stripTags(afterOpen.slice(0, closeIdx)) : '';
+        const afterClose = closeIdx >= 0 ? afterOpen.slice(closeIdx + tag.length + 3) : afterOpen;
+        if (!isAllowedCulturalPeaceOverline(classes, innerText, afterClose)) {
+          issues.push(`${rel}: Smell 1 (decorative eyebrow/kicker class="${rawClass}" text="${innerText.slice(0, 60)}")`);
+        }
+      }
+      if (classes.some((c) => SMELL_PULSE_CLASSES.has(c))) {
+        issues.push(`${rel}: Smell 3 (pulsing badge class="${rawClass}")`);
+      }
+      if (classes.some((c) => SMELL_PURPLE_CLASSES.has(c)) || SMELL_PURPLE_RE.test(rawClass)) {
+        issues.push(`${rel}: Smell 4 (generic purple/indigo/aurora class="${rawClass}")`);
+      }
+    }
+
+    // Smell 6 & 7: decorative emojis and startup hype inside headings, buttons, nav links, hero
+    for (const m of noScriptStyle.matchAll(/<(h[1-4]|button)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
+      const tag = m[1].toLowerCase();
+      const txt = stripTags(m[2]);
+      if (SMELL_EMOJI_RE.test(txt)) {
+        issues.push(`${rel}: Smell 6 (decorative UI emoji in <${tag}>: "${txt.slice(0, 60)}")`);
+      }
+      const hype = txt.match(SMELL_HYPE_RE);
+      if (hype) {
+        issues.push(`${rel}: Smell 7 (hype copy "${hype[0]}" in <${tag}>)`);
+      }
+    }
+    for (const nav of noScriptStyle.matchAll(/<nav\b[^>]*>([\s\S]*?)<\/nav>/gi)) {
+      for (const link of nav[1].matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)) {
+        const txt = stripTags(link[1]);
+        if (SMELL_EMOJI_RE.test(txt)) {
+          issues.push(`${rel}: Smell 6 (decorative UI emoji in <nav> <a>: "${txt.slice(0, 60)}")`);
+        }
+      }
+    }
+    for (const m of noScriptStyle.matchAll(/<([a-z][a-z0-9-]*)\b[^>]*\bclass\s*=\s*["'][^"']*\b(?:hero-sub|section-sub|btn)\b[^"']*["'][^>]*>([\s\S]*?)<\/\1>/gi)) {
+      const txt = stripTags(m[2]);
+      const hype = txt.match(SMELL_HYPE_RE);
+      if (hype) {
+        issues.push(`${rel}: Smell 7 (hype copy "${hype[0]}" in <${m[1].toLowerCase()}>)`);
+      }
+    }
+
+    // Smell 2 & 3 visible text checks
+    const visibleText = stripTags(noScriptStyle);
+    const stackMatch = visibleText.match(SMELL_STACK_RE);
+    if (stackMatch) {
+      issues.push(`${rel}: Smell 2 (stack/framework leakage "${stackMatch[0]}")`);
+    }
+    const telemetryMatch = visibleText.match(/\b(SYSTEM\s+ONLINE|LIVE\s+TELEMETRY)\b/i);
+    if (telemetryMatch) {
+      issues.push(`${rel}: Smell 3 (static fake telemetry badge "${telemetryMatch[0]}")`);
+    }
+  }
+
+  if (issues.length > 0) {
+    throw new Error(`LLM UI Smells regression check failed (${issues.length} issue(s)):\n  - ${issues.join('\n  - ')}`);
+  }
+  console.log(`LLM UI Smells check passed (${files.length} files scanned across ${dirs.join(', ')}).`);
+}
+
 async function main() {
+  if (process.argv.includes('--check') || process.argv.includes('--check-only')) {
+    await checkLlmUiSmells([STATIC_DIR, OUTPUT_DIR]);
+    return;
+  }
+
+  await loadBuildDeps();
   console.log('Starting GitHub Pages optimization...');
   
   // Check if source directory exists
@@ -494,6 +661,8 @@ async function main() {
   
   console.log('Setting up GitHub Pages configuration...');
   await createGitHubPagesConfig(OUTPUT_DIR);
+
+  await checkLlmUiSmells([STATIC_DIR, OUTPUT_DIR]);
   
   // Create a simple README
   const readme = `# Cultural Peace - Static Site
@@ -546,4 +715,7 @@ To update content:
   console.log('5. Configure custom domain if needed');
 }
 
-main().catch(console.error);
+main().catch((err) => {
+  console.error(err?.message || err);
+  process.exit(1);
+});
