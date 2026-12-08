@@ -416,7 +416,7 @@ async function generate404Page(outputDir) {
   <img src="assets/logo-white.webp" alt="Cultural Peace">
   <div class="code">404</div>
   <h1>This page has wandered off.</h1>
-  <p>The page you're looking for doesn't exist — but the 14 Principles are right where you left them.</p>
+  <p>The page you are looking for does not exist, but the 14 Principles are right where you left them.</p>
   <a class="btn" href="index.html">Return Home</a>
 </body>
 </html>`;
